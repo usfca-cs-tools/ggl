@@ -14,9 +14,11 @@ from ggl import callbacks, circuit, io, logic
 def clear_callback():
     callbacks.set_callback(None)
     callbacks.set_step_enabled(True)
+    callbacks.set_read_enabled(True)
     yield
     callbacks.set_callback(None)
     callbacks.set_step_enabled(True)
+    callbacks.set_read_enabled(True)
 
 
 def test_set_step_enabled_false_suppresses_step_events_only():
@@ -131,3 +133,44 @@ def test_addressable_construction_emits_no_memory_events():
 
     ram.write_address(2, 42)  # a runtime store still emits
     assert ("memory", "ram_1") in events
+
+
+def test_two_scalar_events_for_one_js_id_both_reach_callback():
+    calls = []
+    callbacks.set_callback(lambda event, cid, payload: calls.append((event, cid, payload)))
+
+    callbacks.start_batch()
+    callbacks.emit("value", "rom_1", "7")
+    callbacks.emit("read", "rom_1", {"address": 3, "sel": 1})
+    callbacks.flush_batch()
+
+    updates = json.loads(calls[0][2])
+    assert ["value", "rom_1", "7"] in updates
+    assert ["read", "rom_1", {"address": 3, "sel": 1}] in updates
+
+
+def test_scalar_last_write_wins_per_event():
+    calls = []
+    callbacks.set_callback(lambda event, cid, payload: calls.append((event, cid, payload)))
+
+    callbacks.start_batch()
+    callbacks.emit("read", "rom_1", {"address": 1, "sel": 1})
+    callbacks.emit("read", "rom_1", {"address": 2, "sel": 1})
+    callbacks.flush_batch()
+
+    reads = [u for u in json.loads(calls[0][2]) if u[0] == "read"]
+    assert reads == [["read", "rom_1", {"address": 2, "sel": 1}]]
+
+
+def test_set_read_enabled_false_suppresses_read_events_only():
+    calls = []
+    callbacks.set_callback(lambda event, cid, payload: calls.append((event, cid, payload)))
+    callbacks.set_read_enabled(False)
+
+    callbacks.start_batch()
+    callbacks.emit("read", "rom_1", {"address": 0, "sel": 1})  # suppressed
+    callbacks.emit("value", "out_1", "1")                      # kept
+    callbacks.flush_batch()
+
+    events = [e for (e, _c, _p) in json.loads(calls[0][2])]
+    assert events == ["value"]
