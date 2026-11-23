@@ -185,6 +185,31 @@ class ROM(Addressable):
                     self.memory[i] = data[i]
 
 
+class InstructionROM(ROM):
+    """
+    A ROM holding a program's instruction words (the front end's chipsROM).
+
+    Emits a 'read' event, {'address', 'sel'}, whenever the fetched (address, sel)
+    pair changes, so the front end can highlight the instruction being fetched.
+    Plain ROM emits nothing (see Addressable.__init__). Dedup against the last pair
+    means one event per real change, however many relaxation passes a settle takes
+    or however many clock edges leave the address alone. _last_read starts at None
+    so the first propagate of a run always reports where fetching starts.
+    """
+
+    def __init__(self, js_id='', address_bits=4, data_bits=8, data=None, label=''):
+        super().__init__(js_id=js_id, address_bits=address_bits, data_bits=data_bits,
+                         data=data, label=label)
+        self._last_read = None
+
+    def propagate(self, output_name='D', value=0):
+        selected = self.safe_read_input(ROM.sel, bits=1)
+        addr = self.calc_address()
+        if (addr, selected) != self._last_read:
+            self._last_read = (addr, selected)
+            callbacks.emit('read', self.js_id, {'address': addr, 'sel': selected})
+        return super().propagate(output_name=output_name, value=value)
+
 class RAM(Clockable, Addressable):
     kind = 'RAM'
     Din = 'Din'

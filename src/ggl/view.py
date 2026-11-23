@@ -184,7 +184,7 @@ def _component_expr(comp, tunnel_dir=None):
                 error_code=ERROR_CHIPSROM_OVERFLOW, label=label, words=len(words), addressBits=ab, capacity=1 << ab
             )
         data = [int(words[i]) if i < len(words) else 0 for i in range(1 << ab)]
-        return (f'memory.ROM(label="{_esc(label)}", address_bits={ab}, data_bits=32, '
+        return (f'memory.InstructionROM(label="{_esc(label)}", address_bits={ab}, data_bits=32, '
                 f'data={data}, js_id="{_esc(js_id)}")', None)
     if t == "rom":
         ab, db = int(p.get("addressBits", 4)), int(p.get("dataBits", 8))
