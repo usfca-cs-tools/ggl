@@ -93,5 +93,5 @@ def test_view_builds_instruction_rom_for_chips_rom_only():
              "props": {"label": "IMEM", "addressBits": 2, "words": [0x13]}}
     rom = {"id": "r1", "type": "rom",
            "props": {"label": "ROM", "addressBits": 2, "dataBits": 8, "data": [1]}}
-    assert view._component_expr(chips)[0].startswith("memory.InstructionROM(")
-    assert view._component_expr(rom)[0].startswith("memory.ROM(")
+    assert view.parse_component(chips).expression().startswith("memory.InstructionROM(")
+    assert view.parse_component(rom).expression().startswith("memory.ROM(")
